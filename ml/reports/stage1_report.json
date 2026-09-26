@@ -1,0 +1,201 @@
+{
+  "stage": 1,
+  "trained_model": false,
+  "data_quality": {
+    "n_rows": 20000,
+    "n_columns": 11,
+    "columns": [
+      "CGPA",
+      "Last_Semester_SGPA",
+      "Backlogs",
+      "Previous_Semester_Internal_Marks",
+      "Previous_Semester_Attendance",
+      "Previous_Semester_Assignment_Score",
+      "Previous_Semester_Test_Score",
+      "Current_Semester_Attendance",
+      "Current_Semester_Test_Score",
+      "Current_Semester_Assignment_Completion",
+      "Academic_Risk"
+    ],
+    "dtypes": {
+      "CGPA": "float64",
+      "Last_Semester_SGPA": "float64",
+      "Backlogs": "int64",
+      "Previous_Semester_Internal_Marks": "float64",
+      "Previous_Semester_Attendance": "float64",
+      "Previous_Semester_Assignment_Score": "float64",
+      "Previous_Semester_Test_Score": "float64",
+      "Current_Semester_Attendance": "float64",
+      "Current_Semester_Test_Score": "float64",
+      "Current_Semester_Assignment_Completion": "str",
+      "Academic_Risk": "str"
+    },
+    "missing_columns": [],
+    "extra_columns": [],
+    "missing_value_counts": {
+      "CGPA": 0,
+      "Last_Semester_SGPA": 0,
+      "Backlogs": 0,
+      "Previous_Semester_Internal_Marks": 0,
+      "Previous_Semester_Attendance": 0,
+      "Previous_Semester_Assignment_Score": 0,
+      "Previous_Semester_Test_Score": 0,
+      "Current_Semester_Attendance": 0,
+      "Current_Semester_Test_Score": 0,
+      "Current_Semester_Assignment_Completion": 0,
+      "Academic_Risk": 0,
+      "Assignment_Completion_Percent": 0
+    },
+    "duplicate_rows": 0,
+    "risk_label_counts": {
+      "Low": 12000,
+      "Medium": 4800,
+      "High": 3200
+    },
+    "unexpected_risk_labels": [],
+    "range_checks": {
+      "CGPA": {
+        "expected": [
+          0.0,
+          10.0
+        ],
+        "observed_min": 4.0,
+        "observed_max": 10.0,
+        "out_of_range_count": 0
+      },
+      "Last_Semester_SGPA": {
+        "expected": [
+          0.0,
+          10.0
+        ],
+        "observed_min": 3.5,
+        "observed_max": 10.0,
+        "out_of_range_count": 0
+      },
+      "Backlogs": {
+        "expected": [
+          0,
+          20
+        ],
+        "observed_min": 0.0,
+        "observed_max": 6.0,
+        "out_of_range_count": 0
+      },
+      "Previous_Semester_Internal_Marks": {
+        "expected": [
+          0.0,
+          40.0
+        ],
+        "observed_min": 8.0,
+        "observed_max": 40.0,
+        "out_of_range_count": 0
+      },
+      "Previous_Semester_Attendance": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 35.0,
+        "observed_max": 98.0,
+        "out_of_range_count": 0
+      },
+      "Previous_Semester_Assignment_Score": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 15.0,
+        "observed_max": 100.0,
+        "out_of_range_count": 0
+      },
+      "Previous_Semester_Test_Score": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 15.0,
+        "observed_max": 100.0,
+        "out_of_range_count": 0
+      },
+      "Current_Semester_Attendance": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 35.0,
+        "observed_max": 100.0,
+        "out_of_range_count": 0
+      },
+      "Current_Semester_Test_Score": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 10.0,
+        "observed_max": 100.0,
+        "out_of_range_count": 0
+      },
+      "Assignment_Completion_Percent": {
+        "expected": [
+          0.0,
+          100.0
+        ],
+        "observed_min": 0.0,
+        "observed_max": 100.0,
+        "out_of_range_count": 0
+      }
+    },
+    "assignment_conversion": {
+      "raw_column": "Current_Semester_Assignment_Completion",
+      "percent_column": "Assignment_Completion_Percent",
+      "unparsed_count": 0,
+      "top_raw_values": {
+        "0/1": 2178,
+        "1/1": 1850,
+        "1/2": 1840,
+        "1/3": 1427,
+        "2/4": 1322,
+        "2/3": 1286,
+        "0/2": 1177,
+        "2/5": 1147,
+        "1/4": 1093,
+        "3/5": 1035
+      }
+    },
+    "issues": [],
+    "passed": true
+  },
+  "prepared_rows": 20000,
+  "prepared_columns": [
+    "CGPA",
+    "Last_Semester_SGPA",
+    "Backlogs",
+    "Previous_Semester_Internal_Marks",
+    "Previous_Semester_Attendance",
+    "Previous_Semester_Assignment_Score",
+    "Previous_Semester_Test_Score",
+    "Current_Semester_Attendance",
+    "Current_Semester_Test_Score",
+    "Assignment_Completion_Percent",
+    "Academic_Risk"
+  ],
+  "target_balance": {
+    "Low": 12000,
+    "Medium": 4800,
+    "High": 3200
+  },
+  "outputs": {
+    "processed_dataset": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\data\\processed\\features_and_target.csv",
+    "feature_summary": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\feature_summary.csv",
+    "figures": [
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\01_risk_distribution.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\02_feature_histograms.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\03_boxplots_by_risk.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\04_correlation_heatmap.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\05_cgpa_vs_attendance.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\06_backlogs_by_risk.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\07_assignment_completion_by_risk.png",
+      "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\reports\\figures\\08_attendance_previous_vs_current.png"
+    ]
+  }
+}
