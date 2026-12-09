@@ -1,53 +1,101 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing_extensions import Self
 
-from student_risk.config import FEATURE_COLUMNS, FEATURE_RANGES
-
-
-def _field(column: str, as_int: bool = False):
-    low, high = FEATURE_RANGES[column]
-    if as_int:
-        return Field(..., ge=int(low), le=int(high), description=column)
-    return Field(..., ge=float(low), le=float(high), description=column)
+from student_risk.config import FEATURE_COLUMNS
+from student_risk.prepare import (
+    categorize_assignments,
+    categorize_attendance,
+    categorize_average_test_score,
+    categorize_backlogs,
+    categorize_cgpa,
+)
 
 
 class StudentFeatures(BaseModel):
-    """The 10 academic features used by the Stage 2 models."""
+    """The 5 academic features used by the models (accepting numbers or category strings)."""
 
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         json_schema_extra={
             "example": {
-                "CGPA": 7.35,
-                "Last_Semester_SGPA": 6.27,
+                "CGPA": None,
                 "Backlogs": 2,
-                "Previous_Semester_Internal_Marks": 19.6,
-                "Previous_Semester_Attendance": 66.3,
-                "Previous_Semester_Assignment_Score": 54.7,
-                "Previous_Semester_Test_Score": 62.1,
-                "Current_Semester_Attendance": 61.9,
-                "Current_Semester_Test_Score": 41.0,
-                "Assignment_Completion_Percent": 20.0,
+                "Attendance_Percent": 61.9,
+                "Assignments_Percent": 20.0,
+                "Average_Test_Score_Percent": 51.55,
             }
         },
     )
 
-    CGPA: float = _field("CGPA")
-    Last_Semester_SGPA: float = _field("Last_Semester_SGPA")
-    Backlogs: int = _field("Backlogs", as_int=True)
-    Previous_Semester_Internal_Marks: float = _field("Previous_Semester_Internal_Marks")
-    Previous_Semester_Attendance: float = _field("Previous_Semester_Attendance")
-    Previous_Semester_Assignment_Score: float = _field("Previous_Semester_Assignment_Score")
-    Previous_Semester_Test_Score: float = _field("Previous_Semester_Test_Score")
-    Current_Semester_Attendance: float = _field("Current_Semester_Attendance")
-    Current_Semester_Test_Score: float = _field("Current_Semester_Test_Score")
-    Assignment_Completion_Percent: float = _field("Assignment_Completion_Percent")
+    CGPA: Any = Field(default=None, description="CGPA numeric value, category string, or None if Backlogs > 0")
+    Backlogs: Any = Field(default=0, description="Backlogs count or category string")
+    Attendance_Percent: Any = Field(default=None, description="Attendance percentage or category string")
+    Assignments_Percent: Any = Field(default=None, description="Assignments percentage or category string")
+    Average_Test_Score_Percent: Any = Field(default=None, description="Average test score % or category string")
+
+    # Legacy field fallbacks for backwards compatibility
+    Current_Semester_Attendance: float | None = None
+    Previous_Semester_Attendance: float | None = None
+    Current_Semester_Test_Score: float | None = None
+    Previous_Semester_Test_Score: float | None = None
+    Assignment_Completion_Percent: Any = None
+
+    @model_validator(mode="after")
+    def handle_features_rules(self) -> Self:
+        raw_backlogs = self.Backlogs
+
+        # 1. Attendance fallback & categorization
+        raw_att = self.Attendance_Percent
+        if raw_att is None:
+            if self.Current_Semester_Attendance is not None:
+                if self.Previous_Semester_Attendance is not None:
+                    raw_att = (self.Current_Semester_Attendance + self.Previous_Semester_Attendance) / 2.0
+                else:
+                    raw_att = self.Current_Semester_Attendance
+            else:
+                raw_att = 70.0
+        self.Attendance_Percent = categorize_attendance(raw_att)
+
+        # 2. Backlogs categorization
+        self.Backlogs = categorize_backlogs(raw_backlogs)
+
+        # 3. CGPA categorization (missing or Backlogs > 0 -> "Medium")
+        self.CGPA = categorize_cgpa(self.CGPA, raw_backlogs)
+
+        # 4. Assignments categorization
+        raw_assignment = self.Assignments_Percent
+        if raw_assignment is None and self.Assignment_Completion_Percent is not None:
+            raw_assignment = self.Assignment_Completion_Percent
+        self.Assignments_Percent = categorize_assignments(raw_assignment)
+
+        # 5. Average test score fallback & categorization
+        raw_test = self.Average_Test_Score_Percent
+        if raw_test is None:
+            if self.Current_Semester_Test_Score is not None:
+                if self.Previous_Semester_Test_Score is not None:
+                    raw_test = (self.Current_Semester_Test_Score + self.Previous_Semester_Test_Score) / 2.0
+                else:
+                    raw_test = self.Current_Semester_Test_Score
+            else:
+                raw_test = 50.0
+        self.Average_Test_Score_Percent = categorize_average_test_score(raw_test)
+
+        return self
 
     def to_frame(self) -> pd.DataFrame:
-        payload = self.model_dump()
-        return pd.DataFrame([payload], columns=FEATURE_COLUMNS)
+        row = {
+            "Attendance_Percent": self.Attendance_Percent,
+            "CGPA": self.CGPA,
+            "Backlogs": self.Backlogs,
+            "Assignments_Percent": self.Assignments_Percent,
+            "Average_Test_Score_Percent": self.Average_Test_Score_Percent,
+        }
+        return pd.DataFrame([row], columns=FEATURE_COLUMNS)
 
 
 class ModelPrediction(BaseModel):

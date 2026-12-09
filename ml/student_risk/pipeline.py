@@ -86,9 +86,9 @@ def run_stage2(prepared_path: Path | None = None) -> dict:
         "stage": 2,
         "split": split_summary(y_train, y_test),
         "preprocessing": {
-            "Logistic Regression": "StandardScaler on all numeric features",
-            "Decision Tree": "No scaling (tree-based)",
-            "Random Forest": "No scaling (tree-based)",
+            "Logistic Regression": "OneHotEncoder on standardized categories (Low, Medium, High) for all 5 features",
+            "Decision Tree": "OneHotEncoder on standardized categories (Low, Medium, High) for all 5 features",
+            "Random Forest": "OneHotEncoder on standardized categories (Low, Medium, High) for all 5 features",
             "class_weight": "balanced",
         },
         "comparison_table": table.to_dict(orient="records"),

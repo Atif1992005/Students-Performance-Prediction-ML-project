@@ -21,79 +21,128 @@ export default function ThresholdSettingsModal({ onClose }) {
     setErrorMsg(null);
   };
 
+  const validateAndBuildPayload = () => {
+    const attCrit = Number(values.ATTENDANCE_DETENTION_MIN);
+    const attLow = Number(values.ADMIN_ATTENDANCE_MIN);
+    const backlogsLow = Number(values.BACKLOGS_LOW_MAX);
+    const backlogsMed = Number(values.BACKLOGS_PROMOTION_MAX);
+    const cgpaCrit = Number(values.CGPA_CRITICAL_MIN);
+    const cgpaLow = Number(values.CGPA_MAINTAIN_MAX);
+    const testCrit = Number(values.TEST_SCORE_CRITICAL_MIN);
+    const testLow = Number(values.TEST_SCORE_BENCHMARK_MIN);
+    const assignCrit = Number(values.ASSIGNMENT_CRITICAL_MIN);
+    const assignLow = Number(values.ASSIGNMENT_BENCHMARK_MIN);
+
+    if (isNaN(attCrit) || attCrit < 0 || attCrit > 100) {
+      return { error: 'Attendance High Risk cutoff must be between 0% and 100%.' };
+    }
+    if (isNaN(attLow) || attLow < 0 || attLow > 100) {
+      return { error: 'Attendance Low Risk benchmark must be between 0% and 100%.' };
+    }
+    if (attCrit >= attLow) {
+      return { error: 'Attendance High Risk cutoff must be lower than the Low Risk benchmark.' };
+    }
+
+    if (isNaN(cgpaCrit) || cgpaCrit < 0 || cgpaCrit > 10) {
+      return { error: 'CGPA High Risk cutoff must be between 0.0 and 10.0.' };
+    }
+    if (isNaN(cgpaLow) || cgpaLow < 0 || cgpaLow > 10) {
+      return { error: 'CGPA Low Risk benchmark must be between 0.0 and 10.0.' };
+    }
+    if (cgpaCrit >= cgpaLow) {
+      return { error: 'CGPA High Risk cutoff must be lower than the Low Risk benchmark.' };
+    }
+
+    if (isNaN(backlogsLow) || !Number.isInteger(backlogsLow) || backlogsLow < 0 || backlogsLow > 20) {
+      return { error: 'Backlogs Low Risk maximum must be a whole number between 0 and 20.' };
+    }
+    if (isNaN(backlogsMed) || !Number.isInteger(backlogsMed) || backlogsMed < 1 || backlogsMed > 20) {
+      return { error: 'Backlogs Medium Risk maximum must be a whole number between 1 and 20.' };
+    }
+    if (backlogsLow >= backlogsMed) {
+      return { error: 'Backlogs Low Risk maximum must be strictly less than the Medium Risk maximum.' };
+    }
+
+    if (isNaN(testCrit) || testCrit < 0 || testCrit > 100) {
+      return { error: 'Average Test Score High Risk cutoff must be between 0% and 100%.' };
+    }
+    if (isNaN(testLow) || testLow < 0 || testLow > 100) {
+      return { error: 'Average Test Score Low Risk benchmark must be between 0% and 100%.' };
+    }
+    if (testCrit >= testLow) {
+      return { error: 'Average Test Score High Risk cutoff must be lower than the Low Risk benchmark.' };
+    }
+
+    if (isNaN(assignCrit) || assignCrit < 0 || assignCrit > 100) {
+      return { error: 'Assignment Completion High Risk cutoff must be between 0% and 100%.' };
+    }
+    if (isNaN(assignLow) || assignLow < 0 || assignLow > 100) {
+      return { error: 'Assignment Completion Low Risk benchmark must be between 0% and 100%.' };
+    }
+    if (assignCrit >= assignLow) {
+      return { error: 'Assignment Completion High Risk cutoff must be lower than the Low Risk benchmark.' };
+    }
+
+    return {
+      payload: {
+        ATTENDANCE_DETENTION_MIN: attCrit,
+        ADMIN_ATTENDANCE_MIN: attLow,
+        BACKLOGS_LOW_MAX: backlogsLow,
+        BACKLOGS_PROMOTION_MAX: backlogsMed,
+        CGPA_CRITICAL_MIN: cgpaCrit,
+        CGPA_MAINTAIN_MAX: cgpaLow,
+        TEST_SCORE_CRITICAL_MIN: testCrit,
+        TEST_SCORE_BENCHMARK_MIN: testLow,
+        ASSIGNMENT_CRITICAL_MIN: assignCrit,
+        ASSIGNMENT_BENCHMARK_MIN: assignLow,
+      },
+    };
+  };
+
   const handleSave = (e) => {
     e.preventDefault();
-
-    // Validation
-    const attDet = Number(values.ATTENDANCE_DETENTION_MIN);
-    const attAdmin = Number(values.ADMIN_ATTENDANCE_MIN);
-    const attSat = Number(values.ATTENDANCE_SATISFACTORY_MIN);
-    const backlogsMax = Number(values.BACKLOGS_PROMOTION_MAX);
-    const cgpaCrit = Number(values.CGPA_CRITICAL_MIN);
-    const cgpaMaint = Number(values.CGPA_MAINTAIN_MAX);
-    const assignCrit = Number(values.ASSIGNMENT_CRITICAL_MIN);
-
-    if (isNaN(attDet) || attDet < 0 || attDet > 100) {
-      setErrorMsg('Attendance detention cutoff must be between 0% and 100%.');
-      return;
-    }
-    if (isNaN(attAdmin) || attAdmin < 0 || attAdmin > 100) {
-      setErrorMsg('Institutional minimum attendance requirement must be between 0% and 100%.');
-      return;
-    }
-    if (attDet >= attAdmin) {
-      setErrorMsg('Detention warning cutoff must be lower than the institutional attendance requirement.');
-      return;
-    }
-    if (isNaN(attSat) || attSat < attAdmin || attSat > 100) {
-      setErrorMsg('Satisfactory attendance cutoff must be between institutional minimum and 100%.');
-      return;
-    }
-    if (isNaN(backlogsMax) || backlogsMax < 0 || backlogsMax > 30) {
-      setErrorMsg('Maximum promotion backlogs must be between 0 and 30 courses.');
-      return;
-    }
-    if (isNaN(cgpaCrit) || cgpaCrit < 0 || cgpaCrit > 10) {
-      setErrorMsg('Critical CGPA threshold must be between 0.0 and 10.0.');
-      return;
-    }
-    if (isNaN(cgpaMaint) || cgpaMaint < cgpaCrit || cgpaMaint > 10) {
-      setErrorMsg('Maintain CGPA upper threshold must be between critical CGPA and 10.0.');
-      return;
-    }
-    if (isNaN(assignCrit) || assignCrit < 0 || assignCrit > 100) {
-      setErrorMsg('Assignment critical completion threshold must be between 0% and 100%.');
+    const { error, payload } = validateAndBuildPayload();
+    if (error) {
+      setErrorMsg(error);
       return;
     }
 
-    const payload = {
-      ATTENDANCE_DETENTION_MIN: attDet,
-      ADMIN_ATTENDANCE_MIN: attAdmin,
-      ATTENDANCE_SATISFACTORY_MIN: attSat,
-      BACKLOGS_PROMOTION_MAX: backlogsMax,
-      CGPA_CRITICAL_MIN: cgpaCrit,
-      CGPA_MAINTAIN_MAX: cgpaMaint,
-      ASSIGNMENT_CRITICAL_MIN: assignCrit,
-    };
-
-    saveThresholds(payload);
-    setValues(payload);
-    setSuccessMsg('Academic policy thresholds saved successfully! All prediction recommendations and warnings updated.');
+    const saved = saveThresholds(payload);
+    setValues(saved);
+    setErrorMsg(null);
+    setSuccessMsg('Criteria breakdown thresholds saved! Cohort statistics, filters, and recommendations updated.');
     setTimeout(() => {
       setSuccessMsg(null);
     }, 4000);
   };
 
   const handleReset = () => {
-    if (window.confirm('Reset all academic threshold values to university default benchmarks?')) {
-      const def = resetThresholds();
-      setValues(def);
-      setSuccessMsg('Reset to default university academic thresholds.');
-      setTimeout(() => {
-        setSuccessMsg(null);
-      }, 4000);
-    }
+    const def = resetThresholds();
+    setValues(def);
+    setErrorMsg(null);
+    setSuccessMsg('Criteria thresholds reset to default institutional benchmarks.');
+    setTimeout(() => {
+      setSuccessMsg(null);
+    }, 4000);
   };
+
+  const formatNum = (val, fallback) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? fallback : Number(val));
+
+  const attCrit = formatNum(values.ATTENDANCE_DETENTION_MIN, DEFAULT_THRESHOLDS.ATTENDANCE_DETENTION_MIN);
+  const attLow = formatNum(values.ADMIN_ATTENDANCE_MIN, DEFAULT_THRESHOLDS.ADMIN_ATTENDANCE_MIN);
+  const cgpaCrit = formatNum(values.CGPA_CRITICAL_MIN, DEFAULT_THRESHOLDS.CGPA_CRITICAL_MIN);
+  const cgpaLow = formatNum(values.CGPA_MAINTAIN_MAX, DEFAULT_THRESHOLDS.CGPA_MAINTAIN_MAX);
+  const backlogsLow = formatNum(values.BACKLOGS_LOW_MAX, DEFAULT_THRESHOLDS.BACKLOGS_LOW_MAX);
+  const backlogsMed = formatNum(values.BACKLOGS_PROMOTION_MAX, DEFAULT_THRESHOLDS.BACKLOGS_PROMOTION_MAX);
+  const testCrit = formatNum(values.TEST_SCORE_CRITICAL_MIN, DEFAULT_THRESHOLDS.TEST_SCORE_CRITICAL_MIN);
+  const testLow = formatNum(values.TEST_SCORE_BENCHMARK_MIN, DEFAULT_THRESHOLDS.TEST_SCORE_BENCHMARK_MIN);
+  const assignCrit = formatNum(values.ASSIGNMENT_CRITICAL_MIN, DEFAULT_THRESHOLDS.ASSIGNMENT_CRITICAL_MIN);
+  const assignLow = formatNum(values.ASSIGNMENT_BENCHMARK_MIN, DEFAULT_THRESHOLDS.ASSIGNMENT_BENCHMARK_MIN);
+
+  const backlogLowLabel = backlogsLow === 0 ? '0' : `≤ ${backlogsLow}`;
+  const backlogMedLabel = backlogsLow + 1 === backlogsMed
+    ? `${backlogsMed}`
+    : `${backlogsLow + 1} – ${backlogsMed}`;
 
   return (
     <div className="standard-modal-overlay" onClick={onClose}>
@@ -101,17 +150,17 @@ export default function ThresholdSettingsModal({ onClose }) {
         <div className="standard-modal-header">
           <div className="modal-title-with-icon">
             <Sliders size={18} className="modal-header-icon" />
-            <h3 className="modal-title">Academic Risk Policy &amp; Threshold Settings</h3>
+            <h3 className="modal-title">Adjust Criteria Breakdown &amp; Risk Thresholds</h3>
           </div>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Close modal">
+          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close modal">
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSave} className="standard-modal-body">
           <p className="threshold-intro-text">
-            Configure department rules and benchmark cutoffs used for detention warnings, promotion alerts, and academic recommendations.
-            Modifications apply across all student evaluations and what-if predictions immediately.
+            Customize the Low, Medium, and High Risk cutoffs for each academic criterion.
+            Changes immediately update the Criteria Breakdown distribution, cohort KPIs, student filters, and recommendations.
           </p>
 
           {successMsg && (
@@ -129,42 +178,24 @@ export default function ThresholdSettingsModal({ onClose }) {
           )}
 
           <div className="thresholds-form-grid">
-            {/* Group 1: Attendance Policy */}
+            {/* Group 1: Attendance */}
             <div className="threshold-group-card">
-              <h4 className="threshold-group-title">1. Attendance Policy &amp; Detention Cutoffs</h4>
-
-              <div className="threshold-input-row">
-                <div className="threshold-label-wrap">
-                  <label htmlFor="ATTENDANCE_DETENTION_MIN" className="threshold-input-label">
-                    Detention Warning Cutoff (<code>attendance &lt; 40%</code>)
-                  </label>
-                  <span className="threshold-input-desc">
-                    Attendance below this value triggers a critical Exam Detention Warning
-                  </span>
-                </div>
-                <div className="threshold-field-box">
-                  <input
-                    id="ATTENDANCE_DETENTION_MIN"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="1"
-                    className="threshold-num-input"
-                    value={values.ATTENDANCE_DETENTION_MIN}
-                    onChange={(e) => handleChange('ATTENDANCE_DETENTION_MIN', e.target.value)}
-                    required
-                  />
-                  <span className="unit-suffix">%</span>
+              <div className="threshold-group-header">
+                <h4 className="threshold-group-title">1. Attendance Distribution (%)</h4>
+                <div className="threshold-tier-preview">
+                  <span className="tier-pill-low">Low: ≥ {attLow}%</span>
+                  <span className="tier-pill-med">Med: {attCrit}% – {attLow}%</span>
+                  <span className="tier-pill-high">High: &lt; {attCrit}%</span>
                 </div>
               </div>
 
               <div className="threshold-input-row">
                 <div className="threshold-label-wrap">
                   <label htmlFor="ADMIN_ATTENDANCE_MIN" className="threshold-input-label">
-                    Institutional Attendance Requirement (<code>ADMIN_ATTENDANCE_MIN</code>)
+                    Low Risk Minimum Benchmark
                   </label>
                   <span className="threshold-input-desc">
-                    Default 60%. Attendance below this triggers "Improve / Maintain" alert
+                    Default {DEFAULT_THRESHOLDS.ADMIN_ATTENDANCE_MIN}%. Attendance at or above this is Low Risk
                   </span>
                 </div>
                 <div className="threshold-field-box">
@@ -185,23 +216,23 @@ export default function ThresholdSettingsModal({ onClose }) {
 
               <div className="threshold-input-row">
                 <div className="threshold-label-wrap">
-                  <label htmlFor="ATTENDANCE_SATISFACTORY_MIN" className="threshold-input-label">
-                    Satisfactory Attendance Benchmark (<code>attendance &ge; 80%</code>)
+                  <label htmlFor="ATTENDANCE_DETENTION_MIN" className="threshold-input-label">
+                    High Risk Cutoff (Below = High Risk)
                   </label>
                   <span className="threshold-input-desc">
-                    Attendance at or above this triggers "No Issue" satisfactory status
+                    Default {DEFAULT_THRESHOLDS.ATTENDANCE_DETENTION_MIN}%. Attendance below this is High Risk
                   </span>
                 </div>
                 <div className="threshold-field-box">
                   <input
-                    id="ATTENDANCE_SATISFACTORY_MIN"
+                    id="ATTENDANCE_DETENTION_MIN"
                     type="number"
                     min="0"
                     max="100"
                     step="1"
                     className="threshold-num-input"
-                    value={values.ATTENDANCE_SATISFACTORY_MIN}
-                    onChange={(e) => handleChange('ATTENDANCE_SATISFACTORY_MIN', e.target.value)}
+                    value={values.ATTENDANCE_DETENTION_MIN}
+                    onChange={(e) => handleChange('ATTENDANCE_DETENTION_MIN', e.target.value)}
                     required
                   />
                   <span className="unit-suffix">%</span>
@@ -209,72 +240,24 @@ export default function ThresholdSettingsModal({ onClose }) {
               </div>
             </div>
 
-            {/* Group 2: Backlogs & Promotion */}
+            {/* Group 2: CGPA */}
             <div className="threshold-group-card">
-              <h4 className="threshold-group-title">2. Backlogs &amp; Promotion Criteria</h4>
-
-              <div className="threshold-input-row">
-                <div className="threshold-label-wrap">
-                  <label htmlFor="BACKLOGS_PROMOTION_MAX" className="threshold-input-label">
-                    Promotion Warning Limit (<code>backlogs &gt; 5</code>)
-                  </label>
-                  <span className="threshold-input-desc">
-                    Active backlogs exceeding this count trigger an immediate Promotion Warning
-                  </span>
-                </div>
-                <div className="threshold-field-box">
-                  <input
-                    id="BACKLOGS_PROMOTION_MAX"
-                    type="number"
-                    min="0"
-                    max="30"
-                    step="1"
-                    className="threshold-num-input"
-                    value={values.BACKLOGS_PROMOTION_MAX}
-                    onChange={(e) => handleChange('BACKLOGS_PROMOTION_MAX', e.target.value)}
-                    required
-                  />
-                  <span className="unit-suffix">courses</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Group 3: CGPA Standing */}
-            <div className="threshold-group-card">
-              <h4 className="threshold-group-title">3. CGPA Academic Standing</h4>
-
-              <div className="threshold-input-row">
-                <div className="threshold-label-wrap">
-                  <label htmlFor="CGPA_CRITICAL_MIN" className="threshold-input-label">
-                    Critical CGPA Benchmark (<code>CGPA &lt; 6.0</code>)
-                  </label>
-                  <span className="threshold-input-desc">
-                    CGPA below this cutoff triggers "Increase CGPA" remediation alert
-                  </span>
-                </div>
-                <div className="threshold-field-box">
-                  <input
-                    id="CGPA_CRITICAL_MIN"
-                    type="number"
-                    min="0"
-                    max="10"
-                    step="0.1"
-                    className="threshold-num-input"
-                    value={values.CGPA_CRITICAL_MIN}
-                    onChange={(e) => handleChange('CGPA_CRITICAL_MIN', e.target.value)}
-                    required
-                  />
-                  <span className="unit-suffix">/ 10</span>
+              <div className="threshold-group-header">
+                <h4 className="threshold-group-title">2. Cumulative CGPA (/ 10.0)</h4>
+                <div className="threshold-tier-preview">
+                  <span className="tier-pill-low">Low: ≥ {cgpaLow.toFixed(1)}</span>
+                  <span className="tier-pill-med">Med: {cgpaCrit.toFixed(1)} – {cgpaLow.toFixed(1)}</span>
+                  <span className="tier-pill-high">High: &lt; {cgpaCrit.toFixed(1)}</span>
                 </div>
               </div>
 
               <div className="threshold-input-row">
                 <div className="threshold-label-wrap">
                   <label htmlFor="CGPA_MAINTAIN_MAX" className="threshold-input-label">
-                    Maintain CGPA Target Range (<code>6.0 &ndash; 7.0</code>)
+                    Low Risk Minimum CGPA
                   </label>
                   <span className="threshold-input-desc">
-                    CGPA between critical cutoff and this value triggers "Maintain CGPA"
+                    Default {DEFAULT_THRESHOLDS.CGPA_MAINTAIN_MAX.toFixed(1)}. CGPA at or above this (with clear backlogs) is Low Risk
                   </span>
                 </div>
                 <div className="threshold-field-box">
@@ -292,19 +275,200 @@ export default function ThresholdSettingsModal({ onClose }) {
                   <span className="unit-suffix">/ 10</span>
                 </div>
               </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="CGPA_CRITICAL_MIN" className="threshold-input-label">
+                    High Risk CGPA Cutoff (Below = High Risk)
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.CGPA_CRITICAL_MIN.toFixed(1)}. CGPA below this is High Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="CGPA_CRITICAL_MIN"
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    className="threshold-num-input"
+                    value={values.CGPA_CRITICAL_MIN}
+                    onChange={(e) => handleChange('CGPA_CRITICAL_MIN', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">/ 10</span>
+                </div>
+              </div>
             </div>
 
-            {/* Group 4: Assignment Submissions */}
+            {/* Group 3: Backlogs */}
             <div className="threshold-group-card">
-              <h4 className="threshold-group-title">4. Assignment Submissions</h4>
+              <div className="threshold-group-header">
+                <h4 className="threshold-group-title">3. Active Backlogs (Courses)</h4>
+                <div className="threshold-tier-preview">
+                  <span className="tier-pill-low">Low: {backlogLowLabel}</span>
+                  <span className="tier-pill-med">Med: {backlogMedLabel}</span>
+                  <span className="tier-pill-high">High: ≥ {backlogsMed + 1}</span>
+                </div>
+              </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="BACKLOGS_LOW_MAX" className="threshold-input-label">
+                    Low Risk Maximum Backlogs
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.BACKLOGS_LOW_MAX}. Backlogs up to this count remain Low Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="BACKLOGS_LOW_MAX"
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="1"
+                    className="threshold-num-input"
+                    value={values.BACKLOGS_LOW_MAX}
+                    onChange={(e) => handleChange('BACKLOGS_LOW_MAX', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">courses</span>
+                </div>
+              </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="BACKLOGS_PROMOTION_MAX" className="threshold-input-label">
+                    Medium Risk Maximum Backlogs (Above = High Risk)
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.BACKLOGS_PROMOTION_MAX}. Exceeding this count triggers High Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="BACKLOGS_PROMOTION_MAX"
+                    type="number"
+                    min="1"
+                    max="20"
+                    step="1"
+                    className="threshold-num-input"
+                    value={values.BACKLOGS_PROMOTION_MAX}
+                    onChange={(e) => handleChange('BACKLOGS_PROMOTION_MAX', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">courses</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Group 4: Test Scores */}
+            <div className="threshold-group-card">
+              <div className="threshold-group-header">
+                <h4 className="threshold-group-title">4. Examination &amp; Average Test Scores (%)</h4>
+                <div className="threshold-tier-preview">
+                  <span className="tier-pill-low">Low: ≥ {testLow}%</span>
+                  <span className="tier-pill-med">Med: {testCrit}% – {testLow}%</span>
+                  <span className="tier-pill-high">High: &lt; {testCrit}%</span>
+                </div>
+              </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="TEST_SCORE_BENCHMARK_MIN" className="threshold-input-label">
+                    Low Risk Minimum Test Score
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.TEST_SCORE_BENCHMARK_MIN}%. Average test score at or above this is Low Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="TEST_SCORE_BENCHMARK_MIN"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    className="threshold-num-input"
+                    value={values.TEST_SCORE_BENCHMARK_MIN}
+                    onChange={(e) => handleChange('TEST_SCORE_BENCHMARK_MIN', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">%</span>
+                </div>
+              </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="TEST_SCORE_CRITICAL_MIN" className="threshold-input-label">
+                    High Risk Cutoff (Below = High Risk)
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.TEST_SCORE_CRITICAL_MIN}%. Average test score below this is High Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="TEST_SCORE_CRITICAL_MIN"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    className="threshold-num-input"
+                    value={values.TEST_SCORE_CRITICAL_MIN}
+                    onChange={(e) => handleChange('TEST_SCORE_CRITICAL_MIN', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Group 5: Assignment Completion */}
+            <div className="threshold-group-card">
+              <div className="threshold-group-header">
+                <h4 className="threshold-group-title">5. Assignment Completion Rate (%)</h4>
+                <div className="threshold-tier-preview">
+                  <span className="tier-pill-low">Low: ≥ {assignLow}%</span>
+                  <span className="tier-pill-med">Med: {assignCrit}% – {assignLow}%</span>
+                  <span className="tier-pill-high">High: &lt; {assignCrit}%</span>
+                </div>
+              </div>
+
+              <div className="threshold-input-row">
+                <div className="threshold-label-wrap">
+                  <label htmlFor="ASSIGNMENT_BENCHMARK_MIN" className="threshold-input-label">
+                    Low Risk Minimum Completion Rate
+                  </label>
+                  <span className="threshold-input-desc">
+                    Default {DEFAULT_THRESHOLDS.ASSIGNMENT_BENCHMARK_MIN}%. Assignment completion at or above this is Low Risk
+                  </span>
+                </div>
+                <div className="threshold-field-box">
+                  <input
+                    id="ASSIGNMENT_BENCHMARK_MIN"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    className="threshold-num-input"
+                    value={values.ASSIGNMENT_BENCHMARK_MIN}
+                    onChange={(e) => handleChange('ASSIGNMENT_BENCHMARK_MIN', e.target.value)}
+                    required
+                  />
+                  <span className="unit-suffix">%</span>
+                </div>
+              </div>
 
               <div className="threshold-input-row">
                 <div className="threshold-label-wrap">
                   <label htmlFor="ASSIGNMENT_CRITICAL_MIN" className="threshold-input-label">
-                    Critical Assignment Completion Rate (<code>assignments &lt; 40%</code>)
+                    High Risk Cutoff (Below = High Risk)
                   </label>
                   <span className="threshold-input-desc">
-                    Submission rate below this triggers "Complete Pending Assignments" warning
+                    Default {DEFAULT_THRESHOLDS.ASSIGNMENT_CRITICAL_MIN}%. Assignment completion below this is High Risk
                   </span>
                 </div>
                 <div className="threshold-field-box">
@@ -330,7 +494,7 @@ export default function ThresholdSettingsModal({ onClose }) {
               type="button"
               className="btn-std btn-secondary"
               onClick={handleReset}
-              title="Reset all values to factory defaults"
+              title="Reset all criteria values to institutional defaults"
             >
               <RotateCcw size={14} />
               <span>Reset to Defaults</span>
@@ -349,7 +513,7 @@ export default function ThresholdSettingsModal({ onClose }) {
                 className="btn-std btn-primary"
               >
                 <Save size={14} />
-                <span>Save Policy Changes</span>
+                <span>Save Criteria</span>
               </button>
             </div>
           </div>

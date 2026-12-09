@@ -48,8 +48,8 @@ def export_serving_artifacts(models: dict[str, Pipeline], extra_metadata: dict[s
         "feature_ranges": {k: list(v) for k, v in FEATURE_RANGES.items()},
         "classes": [str(label) for label in primary.classes_],
         "preprocessing": {
-            PRIMARY_MODEL_NAME: "sklearn Pipeline with StandardScaler",
-            COMPARISON_MODEL_NAME: "sklearn Pipeline without scaling",
+            PRIMARY_MODEL_NAME: "sklearn Pipeline with OneHotEncoder on standardized categories (Low, Medium, High)",
+            COMPARISON_MODEL_NAME: "sklearn Pipeline with OneHotEncoder on standardized categories (Low, Medium, High)",
         },
         "paths": {
             "primary": str(PRIMARY_MODEL_PATH),

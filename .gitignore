@@ -92,3 +92,7 @@ venv.bak/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+
+
+# Demo Explorer shortcuts
+Demo_Quick_Access/*.lnk

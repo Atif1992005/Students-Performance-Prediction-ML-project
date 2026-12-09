@@ -1,27 +1,69 @@
-// ==========================================================================
 // Academic Evaluation Thresholds Configuration
-// Configurable criteria for academic risk reasons and recommendations.
-// All values are variables so Admin/Teacher settings can modify them dynamically.
-// ==========================================================================
+// Evaluates academic risk reasons and recommendations according to the active criteria.
+// Default institutional criteria:
+// - Attendance: Low >= 75%, Medium >= 60% and < 75%, High < 60%
+// - CGPA: Low >= 7.5, Medium >= 6.0 and < 7.5, High < 6.0; missing/withheld = Medium
+// - Backlogs: Low <= 0, Medium 1-2, High >= 3
+// - Assignments: Low >= 60%, Medium >= 30% and < 60%, High < 30%
+// - Average Test Score: Low >= 60%, Medium >= 40% and < 60%, High < 40%
+
+export function getStudentAvgTestScore(student) {
+  if (!student) return null;
+  if (student.Average_Test_Score_Percent !== undefined && student.Average_Test_Score_Percent !== null) {
+    return Number(student.Average_Test_Score_Percent);
+  }
+  if (student.averageTestScorePercent !== undefined && student.averageTestScorePercent !== null) {
+    return Number(student.averageTestScorePercent);
+  }
+  const curr = student.Current_Semester_Test_Score ?? student.currentSemesterTestScore;
+  if (curr != null) return Number(curr);
+  return null;
+}
 
 export const DEFAULT_THRESHOLDS = {
   // Attendance thresholds (%)
-  ATTENDANCE_DETENTION_MIN: 40,       // Attendance < 40% = Very low / detention warning
-  ADMIN_ATTENDANCE_MIN: 60,           // Attendance < ADMIN_ATTENDANCE_MIN = Improve / maintain (default 60%)
-  ATTENDANCE_SATISFACTORY_MIN: 80,   // Attendance >= 80% = No issue / satisfactory
+  ATTENDANCE_DETENTION_MIN: 60,       // Attendance < 60% = High Risk
+  ADMIN_ATTENDANCE_MIN: 75,           // Attendance >= 75% = Low Risk, 60-75% = Medium Risk
 
   // Backlog thresholds (count)
-  BACKLOGS_PROMOTION_MAX: 5,          // Backlogs > 5 = Promotion warning
+  BACKLOGS_LOW_MAX: 0,                // Backlogs <= 0 = Low Risk
+  BACKLOGS_PROMOTION_MAX: 2,          // Backlogs 1-2 = Medium Risk, >= 3 = High Risk
 
   // CGPA thresholds (scale of 10.0)
-  CGPA_CRITICAL_MIN: 6.0,             // CGPA < 6.0 = Increase CGPA
-  CGPA_MAINTAIN_MAX: 7.0,             // CGPA between 6.0 and 7.0 = Maintain CGPA
+  CGPA_CRITICAL_MIN: 6.0,             // CGPA < 6.0 = High Risk
+  CGPA_MAINTAIN_MAX: 7.5,             // CGPA >= 7.5 = Low Risk, 6.0-7.5 = Medium Risk
 
   // Assignment completion thresholds (%)
-  ASSIGNMENT_CRITICAL_MIN: 40,        // Assignments < 40% = Complete pending assignments
+  ASSIGNMENT_CRITICAL_MIN: 30,        // Assignments < 30% = High Risk
+  ASSIGNMENT_BENCHMARK_MIN: 60,       // Assignments >= 60% = Low Risk, 30-60% = Medium Risk
+
+  // Average test score thresholds (%)
+  TEST_SCORE_CRITICAL_MIN: 40,        // Test Score < 40% = High Risk
+  TEST_SCORE_BENCHMARK_MIN: 60,       // Test Score >= 60% = Low Risk, 40-60% = Medium Risk
 };
 
 const STORAGE_KEY = 'academic_risk_threshold_settings';
+
+/**
+ * Merges provided thresholds with DEFAULT_THRESHOLDS and coerces values to numbers.
+ */
+export function normalizeThresholds(thresholds = null) {
+  const merged = { ...DEFAULT_THRESHOLDS, ...(thresholds || {}) };
+  const normalized = {};
+  for (const key of Object.keys(DEFAULT_THRESHOLDS)) {
+    const num = Number(merged[key]);
+    normalized[key] = Number.isFinite(num) ? num : DEFAULT_THRESHOLDS[key];
+  }
+  return normalized;
+}
+
+/**
+ * Returns true if any threshold differs from DEFAULT_THRESHOLDS.
+ */
+export function hasCustomThresholds(thresholds = null) {
+  const active = normalizeThresholds(thresholds || loadThresholds());
+  return Object.keys(DEFAULT_THRESHOLDS).some((key) => active[key] !== DEFAULT_THRESHOLDS[key]);
+}
 
 /**
  * Loads current thresholds from localStorage, falling back to DEFAULT_THRESHOLDS.
@@ -31,7 +73,7 @@ export function loadThresholds() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      return { ...DEFAULT_THRESHOLDS, ...parsed };
+      return normalizeThresholds(parsed);
     }
   } catch (err) {
     console.error('Failed to load threshold settings from localStorage:', err);
@@ -44,13 +86,13 @@ export function loadThresholds() {
  */
 export function saveThresholds(newThresholds) {
   try {
-    const updated = { ...DEFAULT_THRESHOLDS, ...newThresholds };
+    const updated = normalizeThresholds(newThresholds);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent('academic-thresholds-updated', { detail: updated }));
     return updated;
   } catch (err) {
     console.error('Failed to save threshold settings to localStorage:', err);
-    return DEFAULT_THRESHOLDS;
+    return { ...DEFAULT_THRESHOLDS };
   }
 }
 
@@ -60,7 +102,7 @@ export function saveThresholds(newThresholds) {
 export function resetThresholds() {
   try {
     localStorage.removeItem(STORAGE_KEY);
-    window.dispatchEvent(new CustomEvent('academic-thresholds-updated', { detail: DEFAULT_THRESHOLDS }));
+    window.dispatchEvent(new CustomEvent('academic-thresholds-updated', { detail: { ...DEFAULT_THRESHOLDS } }));
   } catch (err) {
     console.error('Failed to reset threshold settings:', err);
   }
@@ -68,16 +110,15 @@ export function resetThresholds() {
 }
 
 /**
- * Evaluates student features against current configurable thresholds
- * and produces a list of diagnostic reasons and actionable recommendations.
+ * Evaluates student features against the active criteria thresholds.
  */
-export function evaluateAcademicReasons(studentData, thresholds = DEFAULT_THRESHOLDS) {
+export function evaluateAcademicReasons(studentData, thresholds = null) {
   if (!studentData) return [];
 
+  const t = normalizeThresholds(thresholds || loadThresholds());
   const results = [];
 
-  // Helper to extract feature regardless of PascalCase or camelCase
-  const getVal = (key1, key2, fallback = 0) => {
+  const getNum = (key1, key2, fallback = null) => {
     if (studentData[key1] !== undefined && studentData[key1] !== null && studentData[key1] !== '') {
       return Number(studentData[key1]);
     }
@@ -87,138 +128,212 @@ export function evaluateAcademicReasons(studentData, thresholds = DEFAULT_THRESH
     return fallback;
   };
 
-  const attendance = getVal('Current_Semester_Attendance', 'currentSemesterAttendance', 100);
-  const backlogs = getVal('Backlogs', 'backlogs', 0);
-  const cgpa = getVal('CGPA', 'cgpa', 10);
-  const assignments = getVal('Assignment_Completion_Percent', 'assignmentCompletionPercent', 100);
+  const attendance = getNum('Current_Semester_Attendance', 'currentSemesterAttendance',
+    getNum('Attendance_Percent', 'attendancePercent', 70.0)
+  );
+
+  const backlogs = getNum('Backlogs', 'backlogs', 0);
+
+  const rawCgpa = getNum('CGPA', 'cgpa', null);
+  const isCgpaWithheld = backlogs > 0;
+  const cgpa = isCgpaWithheld ? null : rawCgpa;
+
+  const assignments = getNum('Assignment_Completion_Percent', 'assignmentCompletionPercent',
+    getNum('Assignments_Percent', 'assignmentsPercent', 50.0)
+  );
+
+  const avgTestScore = getStudentAvgTestScore(studentData);
 
   // 1. Attendance Evaluation
-  if (attendance < thresholds.ATTENDANCE_DETENTION_MIN) {
+  const attLow = t.ADMIN_ATTENDANCE_MIN;
+  const attCrit = t.ATTENDANCE_DETENTION_MIN;
+  if (attendance >= attLow) {
     results.push({
       category: 'Attendance',
-      metric: `Current Attendance: ${attendance}%`,
-      status: 'critical',
-      statusLabel: 'Detention Warning',
-      reason: `Attendance is critically low (${attendance}% < ${thresholds.ATTENDANCE_DETENTION_MIN}% detention limit).`,
-      recommendation: `Very low attendance / Detention Warning: Student attendance is below university detention limit. Immediate attendance recovery is required to prevent semester detention.`,
-    });
-  } else if (attendance < thresholds.ADMIN_ATTENDANCE_MIN) {
-    results.push({
-      category: 'Attendance',
-      metric: `Current Attendance: ${attendance}%`,
-      status: 'warning',
-      statusLabel: 'Improve / Maintain Attendance',
-      reason: `Attendance is below institutional benchmark (${attendance}% < ${thresholds.ADMIN_ATTENDANCE_MIN}%).`,
-      recommendation: `Improve / Maintain: Attendance is below the required ${thresholds.ADMIN_ATTENDANCE_MIN}% threshold. Student must attend upcoming lectures regularly to avoid detention.`,
-    });
-  } else if (attendance >= thresholds.ATTENDANCE_SATISFACTORY_MIN) {
-    results.push({
-      category: 'Attendance',
-      metric: `Current Attendance: ${attendance}%`,
+      metric: `Current Attendance: ${attendance.toFixed(1)}%`,
       status: 'good',
-      statusLabel: 'No Issue',
-      reason: `Attendance is satisfactory (${attendance}% \u2265 ${thresholds.ATTENDANCE_SATISFACTORY_MIN}%).`,
-      recommendation: `No issue: Attendance satisfies university guidelines (\u2265 ${thresholds.ATTENDANCE_SATISFACTORY_MIN}%).`,
+      riskTier: 'Low',
+      statusLabel: 'Low Risk',
+      reason: `Attendance is healthy at ${attendance.toFixed(1)}% (Criterion: Low Risk ≥ ${attLow}%).`,
+      recommendation: `Your attendance is satisfactory. Continue attending lectures and practical sessions regularly to maintain it above the required ${attLow}% level.`,
+    });
+  } else if (attendance >= attCrit) {
+    results.push({
+      category: 'Attendance',
+      metric: `Current Attendance: ${attendance.toFixed(1)}%`,
+      status: 'warning',
+      riskTier: 'Medium',
+      statusLabel: 'Medium Risk',
+      reason: `Attendance is moderate at ${attendance.toFixed(1)}% (Criterion: Medium Risk ≥ ${attCrit}% and < ${attLow}%).`,
+      recommendation: `Your attendance is currently above the minimum ${attCrit}% cutoff. Maintain and improve your attendance toward ${attLow}% by attending lectures and practical sessions regularly.`,
     });
   } else {
     results.push({
       category: 'Attendance',
-      metric: `Current Attendance: ${attendance}%`,
-      status: 'neutral',
-      statusLabel: 'Acceptable Attendance',
-      reason: `Attendance is in the acceptable range (${attendance}%).`,
-      recommendation: `Maintain regular class attendance to stay comfortably above the ${thresholds.ADMIN_ATTENDANCE_MIN}% institutional cutoff.`,
+      metric: `Current Attendance: ${attendance.toFixed(1)}%`,
+      status: 'critical',
+      riskTier: 'High',
+      statusLabel: 'High Risk',
+      reason: `Attendance is critically deficient at ${attendance.toFixed(1)}% (Criterion: High Risk < ${attCrit}%).`,
+      recommendation: `Your attendance is below the minimum required ${attCrit}% level. Improve your attendance immediately by avoiding unnecessary absences and attending all lectures and practical sessions.`,
     });
   }
 
-  // 2. Backlogs Evaluation
-  if (backlogs > thresholds.BACKLOGS_PROMOTION_MAX) {
+  // 2. CGPA Evaluation
+  const cgpaLow = t.CGPA_MAINTAIN_MAX;
+  const cgpaCrit = t.CGPA_CRITICAL_MIN;
+  if (isCgpaWithheld || cgpa === null || isNaN(cgpa)) {
+    results.push({
+      category: 'CGPA',
+      metric: 'Cumulative CGPA: N/A (Withheld)',
+      status: 'warning',
+      riskTier: 'Medium',
+      statusLabel: 'Medium Risk',
+      reason: `Cumulative CGPA is withheld due to active backlogs (Criterion: Missing / Withheld CGPA = Medium Risk).`,
+      recommendation: `Your CGPA is currently unavailable due to pending backlogs. Clear your backlogs to improve your academic record and placement eligibility.`,
+    });
+  } else if (cgpa >= cgpaLow) {
+    results.push({
+      category: 'CGPA',
+      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
+      status: 'good',
+      riskTier: 'Low',
+      statusLabel: 'Low Risk',
+      reason: `Cumulative CGPA is strong at ${cgpa.toFixed(2)} (Criterion: Low Risk ≥ ${cgpaLow.toFixed(1)}).`,
+      recommendation: `Your CGPA is good. Maintain it above ${cgpaLow.toFixed(1)}, as it meets preferred academic benchmarks during placement eligibility screening.`,
+    });
+  } else if (cgpa >= cgpaCrit) {
+    results.push({
+      category: 'CGPA',
+      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
+      status: 'warning',
+      riskTier: 'Medium',
+      statusLabel: 'Medium Risk',
+      reason: `Cumulative CGPA is in moderate range at ${cgpa.toFixed(2)} (Criterion: Medium Risk ≥ ${cgpaCrit.toFixed(1)} and < ${cgpaLow.toFixed(1)}).`,
+      recommendation: `Your CGPA needs improvement. Aim for ${cgpaLow.toFixed(1)} or above to reach the preferred academic benchmark.`,
+    });
+  } else {
+    results.push({
+      category: 'CGPA',
+      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
+      status: 'critical',
+      riskTier: 'High',
+      statusLabel: 'High Risk',
+      reason: `Cumulative CGPA is low at ${cgpa.toFixed(2)} (Criterion: High Risk < ${cgpaCrit.toFixed(1)}).`,
+      recommendation: `Your CGPA is below the ${cgpaCrit.toFixed(1)} benchmark. Focus on improving your academic performance and reach at least ${cgpaCrit.toFixed(1)} CGPA.`,
+    });
+  }
+
+  // 3. Backlogs Evaluation
+  const backlogsLowMax = t.BACKLOGS_LOW_MAX;
+  const backlogsMedMax = t.BACKLOGS_PROMOTION_MAX;
+  const lowBacklogText = backlogsLowMax === 0 ? '0' : `≤ ${backlogsLowMax}`;
+  const medBacklogText = backlogsLowMax + 1 === backlogsMedMax
+    ? `${backlogsMedMax}`
+    : `${backlogsLowMax + 1}–${backlogsMedMax}`;
+
+  if (backlogs <= backlogsLowMax) {
+    results.push({
+      category: 'Backlogs',
+      metric: `Active Backlogs: ${backlogs}`,
+      status: 'good',
+      riskTier: 'Low',
+      statusLabel: 'Low Risk',
+      reason: `Active backlogs within target limit (Criterion: Low Risk = ${lowBacklogText} backlogs).`,
+      recommendation: `Your backlog standing is within the safe threshold (${lowBacklogText}). Maintain this record to stay eligible for placements and progression.`,
+    });
+  } else if (backlogs <= backlogsMedMax) {
+    results.push({
+      category: 'Backlogs',
+      metric: `Active Backlogs: ${backlogs}`,
+      status: 'warning',
+      riskTier: 'Medium',
+      statusLabel: 'Medium Risk',
+      reason: `Student has ${backlogs} active backlog(s) (Criterion: Medium Risk = ${medBacklogText} backlogs).`,
+      recommendation: `You have active backlogs that may restrict your academic standing. Prioritize clearing these subjects before exceeding ${backlogsMedMax} backlogs.`,
+    });
+  } else {
     results.push({
       category: 'Backlogs',
       metric: `Active Backlogs: ${backlogs}`,
       status: 'critical',
-      statusLabel: 'Promotion Warning',
-      reason: `Active backlogs exceed permissible limit (${backlogs} > ${thresholds.BACKLOGS_PROMOTION_MAX} courses).`,
-      recommendation: `Promotion Warning: Backlog count exceeds promotion regulation (${thresholds.BACKLOGS_PROMOTION_MAX} max). Prioritize clearing outstanding courses in supplementary examinations.`,
-    });
-  } else if (backlogs > 0) {
-    results.push({
-      category: 'Backlogs',
-      metric: `Active Backlogs: ${backlogs}`,
-      status: 'warning',
-      statusLabel: 'Pending Backlogs',
-      reason: `Student has ${backlogs} uncleared subject(s).`,
-      recommendation: `Target clearing all pending backlogs in the upcoming examination cycle to prevent backlog accumulation.`,
-    });
-  } else {
-    results.push({
-      category: 'Backlogs',
-      metric: `Active Backlogs: 0`,
-      status: 'good',
-      statusLabel: 'No Backlogs',
-      reason: `Zero uncleared backlogs.`,
-      recommendation: `No issue: Course progression is on track with all credits cleared.`,
+      riskTier: 'High',
+      statusLabel: 'High Risk',
+      reason: `Student has ${backlogs} active backlogs (Criterion: High Risk ≥ ${backlogsMedMax + 1} backlogs).`,
+      recommendation: `Your active backlog count exceeds the limit of ${backlogsMedMax}, which significantly affects progression and placement eligibility. Focus on clearing pending subjects immediately.`,
     });
   }
 
-  // 3. CGPA Evaluation
-  if (cgpa < thresholds.CGPA_CRITICAL_MIN) {
+  // 4. Assignments Evaluation
+  const assignLow = t.ASSIGNMENT_BENCHMARK_MIN;
+  const assignCrit = t.ASSIGNMENT_CRITICAL_MIN;
+  if (assignments >= assignLow) {
     results.push({
-      category: 'CGPA',
-      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
-      status: 'critical',
-      statusLabel: 'Increase CGPA',
-      reason: `Cumulative CGPA is below baseline benchmark (${cgpa.toFixed(2)} < ${thresholds.CGPA_CRITICAL_MIN.toFixed(1)}).`,
-      recommendation: `Increase CGPA: Student performance is low. Remedial academic coaching and targeted preparation for internals and final exams recommended.`,
+      category: 'Assignments',
+      metric: `Assignment Completion: ${assignments.toFixed(1)}%`,
+      status: 'good',
+      riskTier: 'Low',
+      statusLabel: 'Low Risk',
+      reason: `Assignment submission rate is strong at ${assignments.toFixed(1)}% (Criterion: Low Risk ≥ ${assignLow}%).`,
+      recommendation: `Your assignment completion is satisfactory. Continue submitting assignments and practical work on time to stay above ${assignLow}%.`,
     });
-  } else if (cgpa <= thresholds.CGPA_MAINTAIN_MAX) {
+  } else if (assignments >= assignCrit) {
     results.push({
-      category: 'CGPA',
-      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
+      category: 'Assignments',
+      metric: `Assignment Completion: ${assignments.toFixed(1)}%`,
       status: 'warning',
-      statusLabel: 'Maintain CGPA',
-      reason: `CGPA is in moderate range (${cgpa.toFixed(2)} between ${thresholds.CGPA_CRITICAL_MIN.toFixed(1)} \u2013 ${thresholds.CGPA_MAINTAIN_MAX.toFixed(1)}).`,
-      recommendation: `Maintain CGPA: Aim to push cumulative score above ${thresholds.CGPA_MAINTAIN_MAX.toFixed(1)} to meet placement and graduation eligibility.`,
+      riskTier: 'Medium',
+      statusLabel: 'Medium Risk',
+      reason: `Assignment submission rate is moderate at ${assignments.toFixed(1)}% (Criterion: Medium Risk ≥ ${assignCrit}% and < ${assignLow}%).`,
+      recommendation: `Some assignments are still pending. Complete and submit them regularly to reach the ${assignLow}% benchmark.`,
     });
   } else {
     results.push({
-      category: 'CGPA',
-      metric: `Cumulative CGPA: ${cgpa.toFixed(2)}`,
-      status: 'good',
-      statusLabel: 'Good Standing',
-      reason: `CGPA is solid (${cgpa.toFixed(2)} > ${thresholds.CGPA_MAINTAIN_MAX.toFixed(1)}).`,
-      recommendation: `No issue: Academic standing is strong; maintain current study and preparation habits.`,
+      category: 'Assignments',
+      metric: `Assignment Completion: ${assignments.toFixed(1)}%`,
+      status: 'critical',
+      riskTier: 'High',
+      statusLabel: 'High Risk',
+      reason: `Assignment submission rate is critically low at ${assignments.toFixed(1)}% (Criterion: High Risk < ${assignCrit}%).`,
+      recommendation: `A significant amount of coursework is pending (below ${assignCrit}%). Start completing your assignments and practical work immediately.`,
     });
   }
 
-  // 4. Assignment Completion Evaluation
-  if (assignments < thresholds.ASSIGNMENT_CRITICAL_MIN) {
-    results.push({
-      category: 'Assignments',
-      metric: `Assignment Completion: ${assignments}%`,
-      status: 'critical',
-      statusLabel: 'Complete Pending Assignments',
-      reason: `Assignment submission rate is critically low (${assignments}% < ${thresholds.ASSIGNMENT_CRITICAL_MIN}%).`,
-      recommendation: `Complete pending assignments: Submit pending coursework and lab assignments immediately to recover internal marks and prevent score penalties.`,
-    });
-  } else if (assignments < 70) {
-    results.push({
-      category: 'Assignments',
-      metric: `Assignment Completion: ${assignments}%`,
-      status: 'warning',
-      statusLabel: 'Moderate Submissions',
-      reason: `Assignment completion is moderate (${assignments}%).`,
-      recommendation: `Ensure all remaining lab submissions and homework assignments are completed on time.`,
-    });
-  } else {
-    results.push({
-      category: 'Assignments',
-      metric: `Assignment Completion: ${assignments}%`,
-      status: 'good',
-      statusLabel: 'Assignments Up to Date',
-      reason: `Assignment completion is healthy (${assignments}%).`,
-      recommendation: `No issue: Coursework and assignment submissions are up to date.`,
-    });
+  // 5. Average Test Score Evaluation
+  const testLow = t.TEST_SCORE_BENCHMARK_MIN;
+  const testCrit = t.TEST_SCORE_CRITICAL_MIN;
+  if (avgTestScore !== null && !isNaN(avgTestScore)) {
+    if (avgTestScore >= testLow) {
+      results.push({
+        category: 'Average Test Score',
+        metric: `Average Test Score: ${avgTestScore.toFixed(1)}%`,
+        status: 'good',
+        riskTier: 'Low',
+        statusLabel: 'Low Risk',
+        reason: `Average examination and test score is strong at ${avgTestScore.toFixed(1)}% (Criterion: Low Risk ≥ ${testLow}%).`,
+        recommendation: `Your test performance is good. Maintain your preparation and continue revising regularly for upcoming examinations.`,
+      });
+    } else if (avgTestScore >= testCrit) {
+      results.push({
+        category: 'Average Test Score',
+        metric: `Average Test Score: ${avgTestScore.toFixed(1)}%`,
+        status: 'warning',
+        riskTier: 'Medium',
+        statusLabel: 'Medium Risk',
+        reason: `Average examination score is moderate at ${avgTestScore.toFixed(1)}% (Criterion: Medium Risk ≥ ${testCrit}% and < ${testLow}%).`,
+        recommendation: `Your test scores need improvement toward the ${testLow}% target. Practise important questions and focus on weaker subjects.`,
+      });
+    } else {
+      results.push({
+        category: 'Average Test Score',
+        metric: `Average Test Score: ${avgTestScore.toFixed(1)}%`,
+        status: 'critical',
+        riskTier: 'High',
+        statusLabel: 'High Risk',
+        reason: `Average examination score is critically low at ${avgTestScore.toFixed(1)}% (Criterion: High Risk < ${testCrit}%).`,
+        recommendation: `Your test performance is below the ${testCrit}% threshold. Give additional time to your studies, strengthen basic concepts, and seek faculty guidance.`,
+      });
+    }
   }
 
   return results;

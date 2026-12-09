@@ -8,10 +8,11 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder
 from sklearn.tree import DecisionTreeClassifier
 
 from student_risk.config import (
+    FEATURE_CATEGORY_LEVELS,
     FEATURE_COLUMNS,
     RANDOM_STATE,
     TARGET_COLUMN,
@@ -35,42 +36,63 @@ def stratified_split(
     )
 
 
-def _scaled_classifier(estimator) -> Pipeline:
-    scaler = ColumnTransformer(
-        [("scale", StandardScaler(), FEATURE_COLUMNS)],
+def _build_preprocessor() -> ColumnTransformer:
+    cat_transformer = OneHotEncoder(
+        categories=[FEATURE_CATEGORY_LEVELS for _ in FEATURE_COLUMNS],
+        handle_unknown="ignore",
+        sparse_output=False,
+    )
+
+    return ColumnTransformer(
+        transformers=[
+            ("cat", cat_transformer, FEATURE_COLUMNS),
+        ],
         remainder="drop",
     )
-    return Pipeline([("preprocess", scaler), ("model", estimator)])
-
-
-def _unscaled_classifier(estimator) -> Pipeline:
-    return Pipeline([("model", estimator)])
 
 
 def build_model_zoo() -> dict[str, Pipeline]:
-    """Logistic Regression uses scaling; tree models do not."""
+    """All models use one-hot encoding on the standardized categorical features."""
     return {
-        "Logistic Regression": _scaled_classifier(
-            LogisticRegression(
-                max_iter=2000,
-                solver="lbfgs",
-                class_weight="balanced",
-                random_state=RANDOM_STATE,
-            )
+        "Logistic Regression": Pipeline(
+            [
+                ("preprocess", _build_preprocessor()),
+                (
+                    "model",
+                    LogisticRegression(
+                        max_iter=2000,
+                        solver="lbfgs",
+                        class_weight="balanced",
+                        random_state=RANDOM_STATE,
+                    ),
+                ),
+            ]
         ),
-        "Decision Tree": _unscaled_classifier(
-            DecisionTreeClassifier(
-                random_state=RANDOM_STATE,
-                class_weight="balanced",
-            )
+        "Decision Tree": Pipeline(
+            [
+                ("preprocess", _build_preprocessor()),
+                (
+                    "model",
+                    DecisionTreeClassifier(
+                        random_state=RANDOM_STATE,
+                        class_weight="balanced",
+                    ),
+                ),
+            ]
         ),
-        "Random Forest": _unscaled_classifier(
-            RandomForestClassifier(
-                n_estimators=200,
-                random_state=RANDOM_STATE,
-                class_weight="balanced",
-                n_jobs=-1,
-            )
+        "Random Forest": Pipeline(
+            [
+                ("preprocess", _build_preprocessor()),
+                (
+                    "model",
+                    RandomForestClassifier(
+                        n_estimators=200,
+                        random_state=RANDOM_STATE,
+                        class_weight="balanced",
+                        n_jobs=-1,
+                    ),
+                ),
+            ]
         ),
     }
 
@@ -86,17 +108,10 @@ def train_models(
 
 
 def split_summary(y_train: pd.Series, y_test: pd.Series) -> dict[str, Any]:
-    def counts(series: pd.Series) -> dict[str, int]:
-        value_counts = series.value_counts()
-        return {label: int(value_counts.get(label, 0)) for label in RISK_ORDER}
-
     return {
-        "test_size": TEST_SIZE,
-        "random_state": RANDOM_STATE,
-        "stratified": True,
         "train_rows": int(len(y_train)),
         "test_rows": int(len(y_test)),
-        "train_class_counts": counts(y_train),
-        "test_class_counts": counts(y_test),
-        "class_order": list(RISK_ORDER),
+        "test_size": float(TEST_SIZE),
+        "train_class_counts": y_train.value_counts().reindex(RISK_ORDER).astype(int).to_dict(),
+        "test_class_counts": y_test.value_counts().reindex(RISK_ORDER).astype(int).to_dict(),
     }

@@ -3,7 +3,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ML_ROOT = Path(__file__).resolve().parents[1]
 
-RAW_DATA_PATH = PROJECT_ROOT / "student_academic_risk_dataset_20000.csv"
+RAW_DATA_PATH = PROJECT_ROOT / "new_student_academic_risk_dataset_categorical_assignments.csv"
 
 PROCESSED_DIR = ML_ROOT / "data" / "processed"
 PREPARED_DATA_PATH = PROCESSED_DIR / "features_and_target.csv"
@@ -19,35 +19,28 @@ FIGURES_DIR = REPORTS_DIR / "figures"
 RANDOM_STATE = 42
 TEST_SIZE = 0.20
 
-ASSIGNMENT_RAW_COLUMN = "Current_Semester_Assignment_Completion"
-ASSIGNMENT_PERCENT_COLUMN = "Assignment_Completion_Percent"
 TARGET_COLUMN = "Academic_Risk"
 
+ASSIGNMENT_CATEGORIES = ["< 30%", "≥ 30% and < 60%", "≥ 60%"]
+FEATURE_CATEGORY_LEVELS = ["Low", "Medium", "High"]
+
 FEATURE_COLUMNS = [
+    "Attendance_Percent",
     "CGPA",
-    "Last_Semester_SGPA",
     "Backlogs",
-    "Previous_Semester_Internal_Marks",
-    "Previous_Semester_Attendance",
-    "Previous_Semester_Assignment_Score",
-    "Previous_Semester_Test_Score",
-    "Current_Semester_Attendance",
-    "Current_Semester_Test_Score",
-    ASSIGNMENT_PERCENT_COLUMN,
+    "Assignments_Percent",
+    "Average_Test_Score_Percent",
 ]
+
+CATEGORICAL_FEATURE_COLUMNS = list(FEATURE_COLUMNS)
+NUMERIC_FEATURE_COLUMNS = []
 
 EXPECTED_RISK_LABELS = ("Low", "Medium", "High")
 
-# Inclusive academic/operational ranges used for quality checks.
+# Inclusive academic/operational ranges used for raw input checks.
 FEATURE_RANGES = {
     "CGPA": (0.0, 10.0),
-    "Last_Semester_SGPA": (0.0, 10.0),
+    "Attendance_Percent": (0.0, 100.0),
     "Backlogs": (0, 20),
-    "Previous_Semester_Internal_Marks": (0.0, 40.0),
-    "Previous_Semester_Attendance": (0.0, 100.0),
-    "Previous_Semester_Assignment_Score": (0.0, 100.0),
-    "Previous_Semester_Test_Score": (0.0, 100.0),
-    "Current_Semester_Attendance": (0.0, 100.0),
-    "Current_Semester_Test_Score": (0.0, 100.0),
-    ASSIGNMENT_PERCENT_COLUMN: (0.0, 100.0),
+    "Average_Test_Score_Percent": (0.0, 100.0),
 }

@@ -1,66 +1,189 @@
 from __future__ import annotations
 
+import re
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
 from student_risk.config import (
-    ASSIGNMENT_PERCENT_COLUMN,
-    ASSIGNMENT_RAW_COLUMN,
+    FEATURE_CATEGORY_LEVELS,
     FEATURE_COLUMNS,
     TARGET_COLUMN,
 )
 
 
-def assignment_to_percent(value: object) -> float:
-    """Convert values like ``3/5`` to 60.0. Pass through numeric percents."""
-    if value is None or (isinstance(value, float) and np.isnan(value)):
-        return np.nan
-    if isinstance(value, (int, np.integer, float, np.floating)) and not isinstance(
-        value, bool
-    ):
-        numeric = float(value)
-        if 0.0 <= numeric <= 1.0:
-            return numeric * 100.0
-        return numeric
+def categorize_attendance(value: Any) -> str:
+    """Attendance: Low ≥75%, Medium ≥60% and <75%, High <60%."""
+    if value is None or pd.isna(value):
+        return "Medium"
+    text = str(value).strip()
+    if text in FEATURE_CATEGORY_LEVELS:
+        return text
+    try:
+        val = float(text.replace("%", "").strip())
+        if val >= 75.0:
+            return "Low"
+        elif val >= 60.0:
+            return "Medium"
+        else:
+            return "High"
+    except (ValueError, TypeError):
+        return "Medium"
+
+
+def categorize_cgpa(value: Any, backlogs: Any = 0) -> str:
+    """CGPA: Low ≥7.5, Medium ≥6 and <7.5, High <6; missing = Medium."""
+    try:
+        b_num = int(float(str(backlogs).strip())) if backlogs is not None else 0
+        if b_num > 0:
+            return "Medium"
+    except (ValueError, TypeError):
+        pass
+
+    if value is None or pd.isna(value):
+        return "Medium"
 
     text = str(value).strip()
-    if not text or text.lower() in {"nan", "none", "null"}:
-        return np.nan
+    if text in FEATURE_CATEGORY_LEVELS:
+        return text
+    if text.lower() in {"n/a", "na", "none", "null", "nan", ""}:
+        return "Medium"
 
-    if "/" in text:
-        numerator_text, denominator_text = text.split("/", 1)
-        numerator = float(numerator_text.strip())
-        denominator = float(denominator_text.strip())
-        if denominator == 0:
-            return np.nan
-        return (numerator / denominator) * 100.0
+    try:
+        val = float(text)
+        if val >= 7.5:
+            return "Low"
+        elif val >= 6.0:
+            return "Medium"
+        else:
+            return "High"
+    except (ValueError, TypeError):
+        return "Medium"
 
-    return float(text)
+
+def categorize_backlogs(value: Any) -> str:
+    """Backlogs: Low = 0, Medium = 1–2, High ≥3."""
+    if value is None or pd.isna(value):
+        return "Low"
+    text = str(value).strip()
+    if text in FEATURE_CATEGORY_LEVELS:
+        return text
+    try:
+        val = int(float(text))
+        if val == 0:
+            return "Low"
+        elif val in (1, 2):
+            return "Medium"
+        else:
+            return "High"
+    except (ValueError, TypeError):
+        return "Low"
 
 
-def add_assignment_completion_percent(df: pd.DataFrame) -> pd.DataFrame:
-    """Add ``Assignment_Completion_Percent`` from the raw fraction column."""
-    if ASSIGNMENT_RAW_COLUMN not in df.columns:
-        raise KeyError(
-            f"Expected assignment column '{ASSIGNMENT_RAW_COLUMN}' in the dataset."
-        )
-    prepared = df.copy()
-    prepared[ASSIGNMENT_PERCENT_COLUMN] = prepared[ASSIGNMENT_RAW_COLUMN].map(
-        assignment_to_percent
-    )
-    return prepared
+def categorize_assignments(value: Any) -> str:
+    """Assignments: Low ≥60%, Medium ≥30% and <60%, High <30%."""
+    if value is None or pd.isna(value):
+        return "High"
+    text = str(value).strip().replace(">=", "≥")
+    if text in FEATURE_CATEGORY_LEVELS:
+        return text
+
+    # Handle numeric input first (e.g. 50, "50", "50%")
+    try:
+        val = float(text.replace("%", "").strip())
+        if val >= 60.0:
+            return "Low"
+        elif val >= 30.0:
+            return "Medium"
+        else:
+            return "High"
+    except (ValueError, TypeError):
+        pass
+
+    # Heuristic string matching for range texts like "≥ 30% and < 60%"
+    if "30" in text and "60" in text:
+        return "Medium"
+    if "60" in text:
+        return "Low"
+    if "30" in text or "<" in text:
+        return "High"
+
+    return "High"
+
+
+# Legacy alias for backward compatibility
+assignment_to_category = categorize_assignments
+
+
+def categorize_average_test_score(value: Any) -> str:
+    """Average Test Score: Low ≥60%, Medium ≥40% and <60%, High <40%."""
+    if value is None or pd.isna(value):
+        return "Medium"
+    text = str(value).strip()
+    if text in FEATURE_CATEGORY_LEVELS:
+        return text
+    try:
+        val = float(text.replace("%", "").strip())
+        if val >= 60.0:
+            return "Low"
+        elif val >= 40.0:
+            return "Medium"
+        else:
+            return "High"
+    except (ValueError, TypeError):
+        return "Medium"
 
 
 def prepare_features_and_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Return model-ready X (features) and y (Academic_Risk labels)."""
-    prepared = add_assignment_completion_percent(df)
+    """Return model-ready X (5 categorized features) and y (Academic_Risk labels)."""
+    prepared = df.copy()
+
+    # Map Assignments_Percent if present, or adapt from legacy assignment columns
+    if "Assignments_Percent" in prepared.columns:
+        pass
+    elif "Assignment_Completion_Percent" in prepared.columns:
+        prepared["Assignments_Percent"] = prepared["Assignment_Completion_Percent"]
+    elif "Current_Semester_Assignment_Completion" in prepared.columns:
+        prepared["Assignments_Percent"] = prepared["Current_Semester_Assignment_Completion"]
+    else:
+        raise KeyError("Expected 'Assignments_Percent' or legacy assignment column in dataset.")
+
+    # Map attendance if legacy
+    if "Attendance_Percent" not in prepared.columns and "Current_Semester_Attendance" in prepared.columns:
+        if "Previous_Semester_Attendance" in prepared.columns:
+            prepared["Attendance_Percent"] = (
+                pd.to_numeric(prepared["Current_Semester_Attendance"], errors="coerce")
+                + pd.to_numeric(prepared["Previous_Semester_Attendance"], errors="coerce")
+            ) / 2.0
+        else:
+            prepared["Attendance_Percent"] = pd.to_numeric(prepared["Current_Semester_Attendance"], errors="coerce")
+
+    # Map test scores if legacy
+    if "Average_Test_Score_Percent" not in prepared.columns and "Current_Semester_Test_Score" in prepared.columns:
+        if "Previous_Semester_Test_Score" in prepared.columns:
+            prepared["Average_Test_Score_Percent"] = (
+                pd.to_numeric(prepared["Current_Semester_Test_Score"], errors="coerce")
+                + pd.to_numeric(prepared["Previous_Semester_Test_Score"], errors="coerce")
+            ) / 2.0
+        else:
+            prepared["Average_Test_Score_Percent"] = pd.to_numeric(prepared["Current_Semester_Test_Score"], errors="coerce")
+
     missing_features = [col for col in FEATURE_COLUMNS if col not in prepared.columns]
     if missing_features:
         raise KeyError(f"Missing feature columns: {missing_features}")
     if TARGET_COLUMN not in prepared.columns:
         raise KeyError(f"Missing target column: {TARGET_COLUMN}")
 
-    X = prepared[FEATURE_COLUMNS].apply(pd.to_numeric, errors="coerce")
+    # Apply categorization rules
+    X = pd.DataFrame(index=prepared.index)
+    X["Attendance_Percent"] = prepared["Attendance_Percent"].map(categorize_attendance)
+    X["CGPA"] = prepared.apply(lambda r: categorize_cgpa(r.get("CGPA"), r.get("Backlogs")), axis=1)
+    X["Backlogs"] = prepared["Backlogs"].map(categorize_backlogs)
+    X["Assignments_Percent"] = prepared["Assignments_Percent"].map(categorize_assignments)
+    X["Average_Test_Score_Percent"] = prepared["Average_Test_Score_Percent"].map(categorize_average_test_score)
+
+    X = X[FEATURE_COLUMNS].copy()
     y = prepared[TARGET_COLUMN].astype("string").str.strip()
     return X, y
 

@@ -1,8 +1,8 @@
 :root {
-  /* Genuine Academic / Student Portal System Font Stack */
+  /* Font Stack */
   --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-  /* Standard Practical Color Palette */
+  /* Color Palette */
   --header-bg: #1e3a5f;
   --header-border: #162c47;
   --primary-color: #2563eb;
@@ -19,7 +19,7 @@
   --text-muted: #4b5563;
   --text-light: #6b7280;
 
-  /* Standard Risk Alert Colors */
+  /* Risk Alert Colors */
   --low-risk-bg: #dcfce7;
   --low-risk-border: #86efac;
   --low-risk-text: #166534;
@@ -35,12 +35,12 @@
   --high-risk-text: #991b1b;
   --high-risk-bar: #dc2626;
 
-  /* Standard Normal Border Radius */
+  /* Border Radius */
   --radius-sm: 3px;
   --radius: 4px;
   --radius-md: 6px;
 
-  /* Simple subtle shadow */
+  /* Shadow */
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 

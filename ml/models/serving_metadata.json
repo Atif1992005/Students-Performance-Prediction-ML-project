@@ -2,55 +2,26 @@
   "primary_model": "Logistic Regression",
   "comparison_model": "Random Forest",
   "features": [
+    "Attendance_Percent",
     "CGPA",
-    "Last_Semester_SGPA",
     "Backlogs",
-    "Previous_Semester_Internal_Marks",
-    "Previous_Semester_Attendance",
-    "Previous_Semester_Assignment_Score",
-    "Previous_Semester_Test_Score",
-    "Current_Semester_Attendance",
-    "Current_Semester_Test_Score",
-    "Assignment_Completion_Percent"
+    "Assignments_Percent",
+    "Average_Test_Score_Percent"
   ],
   "feature_ranges": {
     "CGPA": [
       0.0,
       10.0
     ],
-    "Last_Semester_SGPA": [
+    "Attendance_Percent": [
       0.0,
-      10.0
+      100.0
     ],
     "Backlogs": [
       0,
       20
     ],
-    "Previous_Semester_Internal_Marks": [
-      0.0,
-      40.0
-    ],
-    "Previous_Semester_Attendance": [
-      0.0,
-      100.0
-    ],
-    "Previous_Semester_Assignment_Score": [
-      0.0,
-      100.0
-    ],
-    "Previous_Semester_Test_Score": [
-      0.0,
-      100.0
-    ],
-    "Current_Semester_Attendance": [
-      0.0,
-      100.0
-    ],
-    "Current_Semester_Test_Score": [
-      0.0,
-      100.0
-    ],
-    "Assignment_Completion_Percent": [
+    "Average_Test_Score_Percent": [
       0.0,
       100.0
     ]
@@ -61,12 +32,12 @@
     "Medium"
   ],
   "preprocessing": {
-    "Logistic Regression": "sklearn Pipeline with StandardScaler",
-    "Random Forest": "sklearn Pipeline without scaling"
+    "Logistic Regression": "sklearn Pipeline with OneHotEncoder on standardized categories (Low, Medium, High)",
+    "Random Forest": "sklearn Pipeline with OneHotEncoder on standardized categories (Low, Medium, High)"
   },
   "paths": {
-    "primary": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\models\\primary_logistic_regression.joblib",
-    "comparison": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj\\ml\\models\\comparison_random_forest.joblib"
+    "primary": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj_(for final demo)\\ml\\models\\primary_logistic_regression.joblib",
+    "comparison": "C:\\Users\\atif1\\OneDrive\\Desktop\\stud_ml_proj_(for final demo)\\ml\\models\\comparison_random_forest.joblib"
   },
   "stage": 3,
   "selection_reason": "highest macro F1 on Stage 2 test set"
