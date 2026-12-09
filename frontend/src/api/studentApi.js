@@ -1,6 +1,7 @@
 import { convertAssignmentPercentToCategory } from '../utils/featureConfig';
 
-const BASE_URL = import.meta.env.VITE_API_URL || '';
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const BASE_URL = rawApiUrl && !/^https?:\/\//i.test(rawApiUrl) ? `https://${rawApiUrl}` : rawApiUrl;
 const PREDICTIONS_CACHE_KEY = 'academic_risk_predictions_cache';
 
 export function getCachedPredictions() {
